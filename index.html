@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LJO 日文單字闖關</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC / JP -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', '"Noto Sans TC"', '"Noto Sans JP"', 'sans-serif'],
+            jp: ['"Noto Sans JP"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            paper: '#F8F9FA',
+            ink: '#1E293B',
+            muted: '#64748B',
+            accent: '#4F46E5',
+            accentHover: '#4338CA',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      background-color: #F8F9FA;
+      color: #1E293B;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 3D 翻牌效果 */
+    .perspective {
+      perspective: 1200px;
+    }
+    .flip-card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-style: preserve-3d;
+    }
+    .flip-card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+    .flip-card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flip-card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* 配對卡片微動畫 */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    .animate-shake {
+      animation: shake 0.28s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <button id="home-btn" class="flex items-center gap-2.5 text-left group focus:outline-none">
+        <span class="w-8 h-8 rounded-lg bg-slate-900 text-white font-bold text-sm flex items-center justify-center tracking-tight">
+          LJO
+        </span>
+        <div>
+          <h1 class="text-base font-bold text-slate-900 leading-tight group-hover:text-indigo-600 transition-colors">
+            日文單字闖關
+          </h1>
+          <p class="text-[11px] text-slate-500 leading-tight" id="dataset-status">
+            內建精選題庫 · 40 詞
+          </p>
+        </div>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <!-- 錯題本捷徑 -->
+        <button id="wrong-book-nav-btn" class="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 transition-colors">
+          <span>錯題本</span>
+          <span id="wrong-count-badge" class="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-600 font-semibold text-[11px]">0</span>
+        </button>
+
+        <!-- CSV 匯入按鈕 -->
+        <label for="csv-upload" class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition-colors shadow-sm">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M12 4v12m0 0l-4-4m4 4l4-4" />
+          </svg>
+          <span class="hidden sm:inline">匯入你的 LJO_Word_List_Anki_Quizlet.csv</span>
+          <span class="sm:hidden">匯入 CSV</span>
+        </label>
+        <input id="csv-upload" type="file" accept=".csv,text/csv" class="hidden" />
+      </div>
+    </div>
+  </header>
+
+  <!-- 狀態提示訊息 (取代 alert) -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- 主內容區 -->
+  <main class="flex-1 max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- 畫面 1：首頁與設定 -->
+    <section id="view-setup" class="animate-fade-in space-y-6">
+      <!-- 簡介卡 -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <p class="text-xs font-semibold tracking-wider uppercase text-indigo-600 mb-1">Executive Brief Study Mode</p>
+            <h2 class="text-xl sm:text-2xl font-bold text-slate-900">用短回合練習，把單字記進長期記憶</h2>
+            <p class="text-sm text-slate-500 mt-1.5">
+              每天 3 分鐘，用測驗、翻牌與配對輕鬆闖關，把日文單字變反射記憶！
+            </p>
+          </div>
+          <button id="wrong-book-mobile-btn" class="sm:hidden inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-medium border border-slate-200 text-slate-700 bg-slate-50">
+            <span>查看錯題本</span>
+            <span id="wrong-count-badge-mobile" class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-semibold">0</span>
+          </button>
+        </div>
+
+        <!-- 篩選條件 -->
+        <div class="mt-6 pt-5 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label for="filter-difficulty" class="block text-xs font-semibold text-slate-600 mb-1.5">難度 / 進度</label>
+            <select id="filter-difficulty" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+              <option value="ALL">全部進度</option>
+              <option value="基礎">基礎 (Unit 1–20)</option>
+              <option value="進階">進階 (Unit 21–40)</option>
+              <option value="中高階">中高階 (Unit 41–62)</option>
+            </select>
+          </div>
+          <div>
+            <label for="filter-category" class="block text-xs font-semibold text-slate-600 mb-1.5">詞性分類</label>
+            <select id="filter-category" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+              <option value="ALL">全部詞性</option>
+              <option value="漢字名詞">漢字名詞</option>
+              <option value="動詞">動詞</option>
+              <option value="形容詞與副詞">形容詞與副詞</option>
+              <option value="外來語">外來語</option>
+              <option value="其他詞彙">其他詞彙</option>
+            </select>
+          </div>
+          <div>
+            <label for="filter-count" class="block text-xs font-semibold text-slate-600 mb-1.5">每回合題數</label>
+            <select id="filter-count" class="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white transition">
+              <option value="10">10 題</option>
+              <option value="20">20 題</option>
+              <option value="30">30 題</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span>目前符合條件：<strong id="filtered-count" class="text-slate-900">40</strong> 個單字</span>
+          <span id="filter-hint" class="text-amber-600 hidden">符合條件的單字少於 4 個，請放寬篩選條件。</span>
+        </div>
+      </div>
+
+      <!-- 三種模式卡片 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- 四選一快問快答 -->
+        <button data-mode="quiz" class="mode-card text-left bg-white border border-slate-200 hover:border-indigo-400 rounded-2xl p-5 shadow-sm hover:shadow transition-all flex flex-col justify-between group">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-4 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">四選一快問快答</h3>
+            <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">看日文單字選出正確英文解釋，支援隱藏讀音挑戰、連擊數與即時語音。</p>
+          </div>
+          <div class="mt-5 text-xs font-semibold text-indigo-600 flex items-center gap-1">
+            <span>開始挑戰</span>
+            <span class="group-hover:translate-x-0.5 transition-transform">→</span>
+          </div>
+        </button>
+
+        <!-- 翻牌字卡 -->
+        <button data-mode="flashcard" class="mode-card text-left bg-white border border-slate-200 hover:border-indigo-400 rounded-2xl p-5 shadow-sm hover:shadow transition-all flex flex-col justify-between group">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center mb-4 group-hover:bg-slate-900 group-hover:text-white transition-colors">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              </svg>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">翻牌字卡</h3>
+            <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">點擊翻面檢視讀音、釋義與單元，標記「我會了」或「再複習」追蹤進度。</p>
+          </div>
+          <div class="mt-5 text-xs font-semibold text-indigo-600 flex items-center gap-1">
+            <span>開始複習</span>
+            <span class="group-hover:translate-x-0.5 transition-transform">→</span>
+          </div>
+        </button>
+
+        <!-- 配對挑戰 -->
+        <button data-mode="match" class="mode-card text-left bg-white border border-slate-200 hover:border-indigo-400 rounded-2xl p-5 shadow-sm hover:shadow transition-all flex flex-col justify-between group">
+          <div>
+            <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-4 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+              </svg>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">配對挑戰</h3>
+            <p class="text-xs text-slate-500 mt-1.5 leading-relaxed">6 組（12 張卡片）日英極速配對，挑戰最短完成時間與零失誤。</p>
+          </div>
+          <div class="mt-5 text-xs font-semibold text-indigo-600 flex items-center gap-1">
+            <span>計時開始</span>
+            <span class="group-hover:translate-x-0.5 transition-transform">→</span>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- 畫面 2：四選一快問快答 -->
+    <section id="view-quiz" class="hidden animate-fade-in space-y-5">
+      <!-- 頂部狀態列 -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button class="back-home-btn inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">
+          <span>←</span> 返回首頁
+        </button>
+        <div class="flex items-center gap-3 text-xs sm:text-sm font-medium">
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
+            進度 <strong id="quiz-progress">1 / 10</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
+            連擊 <strong id="quiz-streak" class="text-indigo-600">0</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
+            得分 <strong id="quiz-score" class="text-emerald-600">0</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- 進度條 -->
+      <div class="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+        <div id="quiz-bar" class="h-full bg-indigo-600 transition-all duration-300" style="width: 0%;"></div>
+      </div>
+
+      <!-- 題目卡片 -->
+      <div class="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm text-center">
+        <div class="flex items-center justify-between gap-2 mb-5">
+          <div class="flex items-center gap-2">
+            <span id="quiz-unit-badge" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold">Unit 1</span>
+            <span id="quiz-cat-badge" class="px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-semibold">漢字名詞</span>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-500 cursor-pointer select-none">
+            <input id="toggle-reading" type="checkbox" class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+            <span>顯示讀音提示</span>
+          </label>
+        </div>
+
+        <h2 id="quiz-word" class="font-jp text-3xl sm:text-5xl font-bold text-slate-900 tracking-wide my-4">大学</h2>
+        <p id="quiz-reading" class="font-jp text-base sm:text-lg text-slate-500 h-7 transition-opacity"></p>
+
+        <div class="mt-4">
+          <button id="quiz-speak-btn" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-medium text-slate-700 transition-colors">
+            <span>🔊 唸出讀音</span>
+          </button>
+        </div>
+
+        <!-- 選項區 -->
+        <div id="quiz-options" class="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-3 text-left"></div>
+
+        <!-- 回饋與下一題 -->
+        <div id="quiz-feedback" class="hidden mt-6 pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-left">
+          <div id="quiz-feedback-text" class="text-sm font-medium"></div>
+          <button id="quiz-next-btn" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition-colors shrink-0">
+            下一題 →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 畫面 3：翻牌字卡 -->
+    <section id="view-flashcard" class="hidden animate-fade-in space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button class="back-home-btn inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">
+          <span>←</span> 返回首頁
+        </button>
+        <div class="flex items-center gap-3 text-xs sm:text-sm font-medium">
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
+            進度 <strong id="fc-progress">1 / 10</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-emerald-700">
+            已掌握 <strong id="fc-mastered">0</strong>
+          </span>
+        </div>
+      </div>
+
+      <!-- 3D 翻牌區 -->
+      <div class="perspective w-full h-72 sm:h-80 cursor-pointer" id="fc-card-wrapper">
+        <div id="fc-inner" class="flip-card-inner">
+          <!-- 正面 -->
+          <div class="flip-card-face bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8 flex flex-col items-center justify-center text-center">
+            <div class="absolute top-5 left-5 flex items-center gap-2">
+              <span id="fc-unit-front" class="px-2.5 py-1 rounded-md bg-slate-100 text-slate-600 text-[11px] font-semibold">Unit 1</span>
+              <span id="fc-cat-front" class="px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-semibold">漢字名詞</span>
+            </div>
+            <h2 id="fc-word" class="font-jp text-4xl sm:text-5xl font-bold text-slate-900 tracking-wide">大学</h2>
+            <p class="text-xs text-slate-400 mt-6">點擊卡片翻面看讀音與意思</p>
+          </div>
+          <!-- 背面 -->
+          <div class="flip-card-face flip-card-back bg-slate-900 text-white rounded-2xl shadow-sm p-6 sm:p-8 flex flex-col items-center justify-center text-center">
+            <p id="fc-reading" class="font-jp text-lg sm:text-xl text-indigo-300 font-medium mb-2"></p>
+            <h3 id="fc-meaning" class="text-xl sm:text-2xl font-bold leading-snug max-w-md"></h3>
+            <p id="fc-meta" class="text-xs text-slate-400 mt-5"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 操作按鈕 -->
+      <div class="flex flex-col sm:flex-row items-center justify-between gap-3">
+        <button id="fc-speak-btn" class="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-sm font-medium text-slate-700 transition-colors">
+          🔊 唸出讀音
+        </button>
+        <div class="flex items-center gap-3 w-full sm:w-auto">
+          <button id="fc-review-btn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-sm font-semibold transition-colors">
+            再複習
+          </button>
+          <button id="fc-master-btn" class="flex-1 sm:flex-none px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition-colors">
+            我會了 ✓
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 畫面 4：配對挑戰 -->
+    <section id="view-match" class="hidden animate-fade-in space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button class="back-home-btn inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">
+          <span>←</span> 返回首頁
+        </button>
+        <div class="flex items-center gap-3 text-xs sm:text-sm font-medium">
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
+            配對 <strong id="match-pairs">0 / 6</strong>
+          </span>
+          <span class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-700">
+            時間 <strong id="match-timer" class="text-indigo-600 tabular-nums">0.0s</strong>
+          </span>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-500 text-center">點選一組「日文單字」與對應的「英文解釋」即可消除</p>
+
+      <div id="match-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
+    </section>
+
+    <!-- 畫面 5：回合結算 -->
+    <section id="view-summary" class="hidden animate-fade-in">
+      <div class="bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 shadow-sm text-center space-y-6">
+        <div>
+          <p class="text-xs font-semibold uppercase tracking-wider text-indigo-600 mb-1">Round Complete</p>
+          <h2 id="summary-title" class="text-2xl font-bold text-slate-900">回合完成！</h2>
+          <p id="summary-subtitle" class="text-sm text-slate-500 mt-1"></p>
+        </div>
+
+        <div id="summary-stats" class="grid grid-cols-2 sm:grid-cols-3 gap-3 max-w-lg mx-auto"></div>
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-3 pt-2">
+          <button id="summary-replay-btn" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold transition-colors">
+            再玩一回合
+          </button>
+          <button id="summary-wrong-btn" class="hidden w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition-colors">
+            重練本回合錯題
+          </button>
+          <button class="back-home-btn w-full sm:w-auto px-5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-sm font-medium transition-colors">
+            返回首頁
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 畫面 6：錯題本 -->
+    <section id="view-wrong" class="hidden animate-fade-in space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <button class="back-home-btn inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-slate-900">
+          <span>←</span> 返回首頁
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="wrong-replay-quiz-btn" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors">
+            用錯題開始快問快答
+          </button>
+          <button id="wrong-clear-btn" class="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition-colors">
+            清空錯題本
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <h2 class="text-lg font-bold text-slate-900 mb-4">錯題本 (<span id="wrong-list-total">0</span>)</h2>
+        <div id="wrong-list" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="py-6 text-center text-xs text-slate-400">
+    LJO 日文單字闖關 · 純前端瀏覽器運行，資料不離開你的裝置
+  </footer>
+
+  <script>
+    // =========================================================
+    // 1. 內建精選 LJO 單字庫 (涵蓋 Unit 1–62，五種詞性)
+    // =========================================================
+    const DEFAULT_WORDS = [
+      // 基礎 (Unit 1-20)
+      { word: "大学", reading: "だいがく", meaning: "university", unit: "Unit 1", category: "漢字名詞", difficulty: "基礎" },
+      { word: "先生", reading: "せんせい", meaning: "teacher", unit: "Unit 1", category: "漢字名詞", difficulty: "基礎" },
+      { word: "学生", reading: "がくせい", meaning: "student", unit: "Unit 1", category: "漢字名詞", difficulty: "基礎" },
+      { word: "会社員", reading: "かいしゃいん", meaning: "office worker", unit: "Unit 2", category: "漢字名詞", difficulty: "基礎" },
+      { word: "病院", reading: "びょういん", meaning: "hospital", unit: "Unit 3", category: "漢字名詞", difficulty: "基礎" },
+      { word: "コピー", reading: "コピー", meaning: "copy; photocopy", unit: "Unit 4", category: "外來語", difficulty: "基礎" },
+      { word: "スケジュール", reading: "スケジュール", meaning: "schedule", unit: "Unit 5", category: "外來語", difficulty: "基礎" },
+      { word: "食べる", reading: "たべる", meaning: "to eat", unit: "Unit 6", category: "動詞", difficulty: "基礎" },
+      { word: "飲む", reading: "のむ", meaning: "to drink", unit: "Unit 6", category: "動詞", difficulty: "基礎" },
+      { word: "買い物する", reading: "かいものする", meaning: "to shop", unit: "Unit 7", category: "動詞", difficulty: "基礎" },
+      { word: "忙しい", reading: "いそがしい", meaning: "busy", unit: "Unit 8", category: "形容詞與副詞", difficulty: "基礎" },
+      { word: "美味しい", reading: "おいしい", meaning: "delicious", unit: "Unit 9", category: "形容詞與副詞", difficulty: "基礎" },
+      { word: "ホテル", reading: "ホテル", meaning: "hotel", unit: "Unit 10", category: "外來語", difficulty: "基礎" },
+      { word: "思い出", reading: "おもいで", meaning: "memory; recollection", unit: "Unit 12", category: "漢字名詞", difficulty: "基礎" },
+      { word: "気持ち", reading: "きもち", meaning: "feeling; mood", unit: "Unit 14", category: "漢字名詞", difficulty: "基礎" },
+      { word: "そ（う）したら", reading: "そうしたら", meaning: "and then; if so", unit: "Unit 16", category: "其他詞彙", difficulty: "基礎" },
+      { word: "たぶん", reading: "たぶん", meaning: "probably; maybe", unit: "Unit 18", category: "其他詞彙", difficulty: "基礎" },
+
+      // 進階 (Unit 21-40)
+      { word: "習慣", reading: "しゅうかん", meaning: "habit; custom", unit: "Unit 21", category: "漢字名詞", difficulty: "進階" },
+      { word: "免許証", reading: "めんきょしょう", meaning: "driver's license", unit: "Unit 22", category: "漢字名詞", difficulty: "進階" },
+      { word: "予約する", reading: "よやくする", meaning: "to reserve; book", unit: "Unit 24", category: "動詞", difficulty: "進階" },
+      { word: "確認する", reading: "かくにんする", meaning: "to confirm; check", unit: "Unit 25", category: "動詞", difficulty: "進階" },
+      { word: "イライラする", reading: "イライラする", meaning: "to get irritated", unit: "Unit 26", category: "動詞", difficulty: "進階" },
+      { word: "すっきりする", reading: "すっきりする", meaning: "to feel refreshed", unit: "Unit 27", category: "動詞", difficulty: "進階" },
+      { word: "グループワーク", reading: "グループワーク", meaning: "group work", unit: "Unit 28", category: "外來語", difficulty: "進階" },
+      { word: "プレゼン", reading: "プレゼン", meaning: "presentation", unit: "Unit 30", category: "外來語", difficulty: "進階" },
+      { word: "丁寧", reading: "ていねい", meaning: "polite; careful", unit: "Unit 32", category: "形容詞與副詞", difficulty: "進階" },
+      { word: "せっかく", reading: "せっかく", meaning: "with much trouble; specially", unit: "Unit 34", category: "其他詞彙", difficulty: "進階" },
+      { word: "原稿", reading: "げんこう", meaning: "manuscript; draft", unit: "Unit 36", category: "漢字名詞", difficulty: "進階" },
+      { word: "満点", reading: "まんてん", meaning: "perfect score", unit: "Unit 38", category: "漢字名詞", difficulty: "進階" },
+      { word: "おかげで", reading: "おかげで", meaning: "thanks to", unit: "Unit 40", category: "其他詞彙", difficulty: "進階" },
+
+      // 中高階 (Unit 41-62)
+      { word: "接待", reading: "せったい", meaning: "business entertainment", unit: "Unit 42", category: "漢字名詞", difficulty: "中高階" },
+      { word: "考慮する", reading: "こうりょする", meaning: "to take into consideration", unit: "Unit 44", category: "動詞", difficulty: "中高階" },
+      { word: "調整する", reading: "ちょうせいする", meaning: "to adjust; coordinate", unit: "Unit 46", category: "動詞", difficulty: "中高階" },
+      { word: "アプローチ", reading: "アプローチ", meaning: "approach", unit: "Unit 48", category: "外來語", difficulty: "中高階" },
+      { word: "モチベーション", reading: "モチベーション", meaning: "motivation", unit: "Unit 50", category: "外來語", difficulty: "中高階" },
+      { word: "効率的", reading: "こうりつてき", meaning: "efficient", unit: "Unit 52", category: "形容詞與副詞", difficulty: "中高階" },
+      { word: "徐々に", reading: "じょじょに", meaning: "gradually", unit: "Unit 54", category: "形容詞與副詞", difficulty: "中高階" },
+      { word: "それにもかかわらず", reading: "それにもかかわらず", meaning: "nevertheless", unit: "Unit 57", category: "其他詞彙", difficulty: "中高階" },
+      { word: "改善点", reading: "かいぜんてん", meaning: "area for improvement", unit: "Unit 60", category: "漢字名詞", difficulty: "中高階" },
+      { word: "達成する", reading: "たっせいする", meaning: "to achieve; accomplish", unit: "Unit 62", category: "動詞", difficulty: "中高階" }
+    ];
+
+    // =========================================================
+    // 2. 應用程式狀態
+    // =========================================================
+    let allWords = [...DEFAULT_WORDS];
+    let wrongBook = [];
+    let currentRoundWords = [];
+    let currentWrongWords = [];
+    let currentMode = 'quiz';
+    let currentIndex = 0;
+
+    // 測驗模式狀態
+    let quizScore = 0;
+    let quizStreak = 0;
+    let quizAnswered = false;
+
+    // 翻牌模式狀態
+    let fcMastered = 0;
+
+    // 配對模式狀態
+    let matchSelected = [];
+    let matchMatchedPairs = 0;
+    let matchTotalPairs = 6;
+    let matchStartTime = 0;
+    let matchTimerInterval = null;
+    let matchLock = false;
+
+    // =========================================================
+    // 3. DOM 參照
+    // =========================================================
+    const views = {
+      setup: document.getElementById('view-setup'),
+      quiz: document.getElementById('view-quiz'),
+      flashcard: document.getElementById('view-flashcard'),
+      match: document.getElementById('view-match'),
+      summary: document.getElementById('view-summary'),
+      wrong: document.getElementById('view-wrong')
+    };
+
+    const filterDifficulty = document.getElementById('filter-difficulty');
+    const filterCategory = document.getElementById('filter-category');
+    const filterCount = document.getElementById('filter-count');
+    const filteredCountEl = document.getElementById('filtered-count');
+    const filterHintEl = document.getElementById('filter-hint');
+    const datasetStatusEl = document.getElementById('dataset-status');
+
+    // =========================================================
+    // 4. 工具函式：Toast、洗牌、語音、CSV 解析
+    // =========================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-xs font-medium leading-relaxed transition-all animate-fade-in ${colors[type] || colors.info}`;
+      el.textContent = message;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateY(6px)';
+        setTimeout(() => el.remove(), 250);
+      }, 3200);
+    }
+
+    function shuffle(arr) {
+      const copy = [...arr];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function speakJapanese(text) {
+      if (!('speechSynthesis' in window)) {
+        showToast('你的瀏覽器不支援語音朗讀功能', 'error');
+        return;
+      }
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = 'ja-JP';
+      utter.rate = 0.92;
+      window.speechSynthesis.speak(utter);
+    }
+
+    function switchView(name) {
+      if (matchTimerInterval) {
+        clearInterval(matchTimerInterval);
+        matchTimerInterval = null;
+      }
+      Object.values(views).forEach(v => v.classList.add('hidden'));
+      views[name].classList.remove('hidden');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateWrongBadge() {
+      const count = wrongBook.length;
+      document.getElementById('wrong-count-badge').textContent = count;
+      document.getElementById('wrong-count-badge-mobile').textContent = count;
+    }
+
+    function addToWrongBook(item) {
+      if (!wrongBook.some(w => w.word === item.word && w.meaning === item.meaning)) {
+        wrongBook.push(item);
+        updateWrongBadge();
+      }
+      if (!currentWrongWords.some(w => w.word === item.word && w.meaning === item.meaning)) {
+        currentWrongWords.push(item);
+      }
+    }
+
+    // 標準 RFC-4180 CSV 解析器（支援雙引號內的逗號與換行）
+    function parseCSV(text) {
+      const rows = [];
+      let row = [];
+      let field = '';
+      let inQuotes = false;
+
+      // 去除 UTF-8 BOM
+      if (text.charCodeAt(0) === 0xFEFF) {
+        text = text.slice(1);
+      }
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        const next = text[i + 1];
+
+        if (inQuotes) {
+          if (ch === '"' && next === '"') {
+            field += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            field += ch;
+          }
+        } else {
+          if (ch === '"') {
+            inQuotes = true;
+          } else if (ch === ',') {
+            row.push(field);
+            field = '';
+          } else if (ch === '\r' && next === '\n') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+            i++;
+          } else if (ch === '\n' || ch === '\r') {
+            row.push(field);
+            rows.push(row);
+            row = [];
+            field = '';
+          } else {
+            field += ch;
+          }
+        }
+      }
+      if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        rows.push(row);
+      }
+      return rows;
+    }
+
+    function normalizeDifficulty(val) {
+      if (!val) return '基礎';
+      if (val.includes('基礎')) return '基礎';
+      if (val.includes('進階') && !val.includes('中高階')) return '進階';
+      if (val.includes('中高階')) return '中高階';
+      return val.trim();
+    }
+
+    // 處理 CSV 匯入
+    document.getElementById('csv-upload').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const rows = parseCSV(evt.target.result);
+          if (rows.length < 2) {
+            showToast('CSV 檔案內容為空或格式不正確', 'error');
+            return;
+          }
+
+          const headers = rows[0].map(h => h.trim());
+          const idxFront = headers.indexOf('Front');
+          const idxUnit = headers.indexOf('Unit');
+          const idxCat = headers.indexOf('Category');
+          const idxDiff = headers.indexOf('Difficulty');
+          const idxPron = headers.indexOf('Pronunciation');
+          const idxMean = headers.indexOf('Meaning');
+
+          if (idxFront === -1 || idxMean === -1) {
+            showToast('找不到 Front 或 Meaning 欄位，請確認是否為 LJO_Word_List_Anki_Quizlet.csv', 'error');
+            return;
+          }
+
+          const parsed = [];
+          for (let i = 1; i < rows.length; i++) {
+            const r = rows[i];
+            if (!r || r.length < 2) continue;
+            const word = (r[idxFront] || '').trim();
+            const meaning = (r[idxMean] || '').trim();
+            if (!word || !meaning) continue;
+
+            parsed.push({
+              word,
+              meaning,
+              reading: idxPron >= 0 ? (r[idxPron] || '').trim() : '',
+              unit: idxUnit >= 0 ? (r[idxUnit] || '').trim() : '',
+              category: idxCat >= 0 ? (r[idxCat] || '').trim() : '其他詞彙',
+              difficulty: idxDiff >= 0 ? normalizeDifficulty(r[idxDiff]) : '基礎'
+            });
+          }
+
+          if (parsed.length === 0) {
+            showToast('沒有解析出任何有效單字', 'error');
+            return;
+          }
+
+          allWords = parsed;
+          datasetStatusEl.textContent = `已匯入 CSV · ${allWords.length.toLocaleString()} 詞`;
+          updateFilteredCount();
+          showToast(`成功匯入 ${allWords.length.toLocaleString()} 個單字！`, 'success');
+          switchView('setup');
+        } catch (err) {
+          console.error(err);
+          showToast('解析 CSV 發生錯誤，請檢查檔案格式', 'error');
+        }
+      };
+      reader.readAsText(file, 'utf-8');
+      e.target.value = '';
+    });
+
+    // =========================================================
+    // 5. 篩選邏輯
+    // =========================================================
+    function getFilteredWords() {
+      const diff = filterDifficulty.value;
+      const cat = filterCategory.value;
+      return allWords.filter(w => {
+        const matchDiff = diff === 'ALL' || w.difficulty === diff;
+        const matchCat = cat === 'ALL' || w.category === cat;
+        return matchDiff && matchCat;
+      });
+    }
+
+    function updateFilteredCount() {
+      const list = getFilteredWords();
+      filteredCountEl.textContent = list.length.toLocaleString();
+      if (list.length < 4) {
+        filterHintEl.classList.remove('hidden');
+      } else {
+        filterHintEl.classList.add('hidden');
+      }
+    }
+
+    filterDifficulty.addEventListener('change', updateFilteredCount);
+    filterCategory.addEventListener('change', updateFilteredCount);
+
+    // =========================================================
+    // 6. 啟動模式
+    // =========================================================
+    function startMode(mode, customPool = null) {
+      const pool = customPool || getFilteredWords();
+      if (mode === 'quiz' && pool.length < 4 && allWords.length < 4) {
+        showToast('單字數量不足 4 個，請放寬篩選條件', 'error');
+        return;
+      }
+      if (mode === 'match' && pool.length < 2) {
+        showToast('單字數量不足，無法開始配對', 'error');
+        return;
+      }
+      if (pool.length === 0) {
+        showToast('目前篩選條件下沒有單字', 'error');
+        return;
+      }
+
+      currentMode = mode;
+      currentWrongWords = [];
+      currentIndex = 0;
+
+      const limit = customPool ? pool.length : parseInt(filterCount.value, 10);
+      currentRoundWords = shuffle(pool).slice(0, Math.min(limit, pool.length));
+
+      if (mode === 'quiz') {
+        quizScore = 0;
+        quizStreak = 0;
+        switchView('quiz');
+        renderQuizQuestion();
+      } else if (mode === 'flashcard') {
+        fcMastered = 0;
+        switchView('flashcard');
+        renderFlashcard();
+      } else if (mode === 'match') {
+        const pairPool = shuffle(pool).slice(0, Math.min(6, pool.length));
+        switchView('match');
+        renderMatchGame(pairPool);
+      }
+    }
+
+    document.querySelectorAll('.mode-card').forEach(btn => {
+      btn.addEventListener('click', () => startMode(btn.dataset.mode));
+    });
+
+    // =========================================================
+    // 7. 模式一：四選一快問快答
+    // =========================================================
+    const toggleReadingEl = document.getElementById('toggle-reading');
+    toggleReadingEl.addEventListener('change', () => {
+      const item = currentRoundWords[currentIndex];
+      if (!item) return;
+      document.getElementById('quiz-reading').textContent =
+        (toggleReadingEl.checked || quizAnswered) ? (item.reading || '') : '';
+    });
+
+    function renderQuizQuestion() {
+      quizAnswered = false;
+      const item = currentRoundWords[currentIndex];
+      const total = currentRoundWords.length;
+
+      document.getElementById('quiz-progress').textContent = `${currentIndex + 1} / ${total}`;
+      document.getElementById('quiz-streak').textContent = quizStreak;
+      document.getElementById('quiz-score').textContent = quizScore;
+      document.getElementById('quiz-bar').style.width = `${(currentIndex / total) * 100}%`;
+
+      document.getElementById('quiz-unit-badge').textContent = item.unit || 'LJO';
+      document.getElementById('quiz-cat-badge').textContent = item.category || '單字';
+      document.getElementById('quiz-word').textContent = item.word;
+      document.getElementById('quiz-reading').textContent = toggleReadingEl.checked ? (item.reading || '') : '';
+
+      document.getElementById('quiz-feedback').classList.add('hidden');
+
+      // 產生 3 個干擾項
+      const distractors = shuffle(
+        allWords.filter(w => w.meaning !== item.meaning && w.word !== item.word)
+      ).slice(0, 3);
+      const options = shuffle([item, ...distractors]);
+
+      const optionsEl = document.getElementById('quiz-options');
+      optionsEl.innerHTML = '';
+
+      options.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.className = 'w-full text-left px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white hover:border-indigo-400 text-sm font-medium text-slate-800 transition-all';
+        btn.textContent = opt.meaning;
+        btn.addEventListener('click', () => handleQuizAnswer(btn, opt, item));
+        optionsEl.appendChild(btn);
+      });
+    }
+
+    function handleQuizAnswer(clickedBtn, chosen, correct) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+
+      const isCorrect = chosen.meaning === correct.meaning;
+      const allBtns = document.querySelectorAll('#quiz-options button');
+      allBtns.forEach(b => {
+        b.disabled = true;
+        if (b.textContent === correct.meaning) {
+          b.className = 'w-full text-left px-4 py-3.5 rounded-xl border-2 border-emerald-500 bg-emerald-50 text-sm font-semibold text-emerald-800';
+        } else if (b === clickedBtn && !isCorrect) {
+          b.className = 'w-full text-left px-4 py-3.5 rounded-xl border-2 border-rose-500 bg-rose-50 text-sm font-semibold text-rose-800';
+        } else {
+          b.className = 'w-full text-left px-4 py-3.5 rounded-xl border border-slate-200 bg-slate-50 text-sm text-slate-400 opacity-60';
+        }
+      });
+
+      document.getElementById('quiz-reading').textContent = correct.reading || '';
+
+      const fbText = document.getElementById('quiz-feedback-text');
+      if (isCorrect) {
+        quizStreak++;
+        quizScore += 10 + Math.min(quizStreak, 5) * 2;
+        fbText.innerHTML = `<span class="text-emerald-600 font-bold">答對了！</span> ${correct.word}（${correct.reading || correct.word}）`;
+      } else {
+        quizStreak = 0;
+        addToWrongBook(correct);
+        fbText.innerHTML = `<span class="text-rose-600 font-bold">答錯囉。</span> 正確答案：<strong class="text-slate-900">${correct.meaning}</strong>（${correct.reading || correct.word}）`;
+      }
+
+      document.getElementById('quiz-streak').textContent = quizStreak;
+      document.getElementById('quiz-score').textContent = quizScore;
+      document.getElementById('quiz-feedback').classList.remove('hidden');
+      document.getElementById('quiz-next-btn').textContent =
+        currentIndex + 1 >= currentRoundWords.length ? '查看結算 →' : '下一題 →';
+    }
+
+    document.getElementById('quiz-next-btn').addEventListener('click', () => {
+      currentIndex++;
+      if (currentIndex >= currentRoundWords.length) {
+        document.getElementById('quiz-bar').style.width = '100%';
+        showSummary('quiz');
+      } else {
+        renderQuizQuestion();
+      }
+    });
+
+    document.getElementById('quiz-speak-btn').addEventListener('click', () => {
+      const item = currentRoundWords[currentIndex];
+      if (item) speakJapanese(item.reading || item.word);
+    });
+
+    // =========================================================
+    // 8. 模式二：翻牌字卡
+    // =========================================================
+    const fcInner = document.getElementById('fc-inner');
+
+    function renderFlashcard() {
+      const item = currentRoundWords[currentIndex];
+      fcInner.classList.remove('is-flipped');
+
+      document.getElementById('fc-progress').textContent = `${currentIndex + 1} / ${currentRoundWords.length}`;
+      document.getElementById('fc-mastered').textContent = fcMastered;
+
+      document.getElementById('fc-unit-front').textContent = item.unit || 'LJO';
+      document.getElementById('fc-cat-front').textContent = item.category || '單字';
+      document.getElementById('fc-word').textContent = item.word;
+      document.getElementById('fc-reading').textContent = item.reading || '';
+      document.getElementById('fc-meaning').textContent = item.meaning;
+      document.getElementById('fc-meta').textContent = `${item.unit || ''} · ${item.category || ''} · ${item.difficulty || ''}`;
+    }
+
+    document.getElementById('fc-card-wrapper').addEventListener('click', () => {
+      fcInner.classList.toggle('is-flipped');
+    });
+
+    document.getElementById('fc-speak-btn').addEventListener('click', () => {
+      const item = currentRoundWords[currentIndex];
+      if (item) speakJapanese(item.reading || item.word);
+    });
+
+    document.getElementById('fc-master-btn').addEventListener('click', () => {
+      fcMastered++;
+      nextFlashcard();
+    });
+
+    document.getElementById('fc-review-btn').addEventListener('click', () => {
+      addToWrongBook(currentRoundWords[currentIndex]);
+      nextFlashcard();
+    });
+
+    function nextFlashcard() {
+      currentIndex++;
+      if (currentIndex >= currentRoundWords.length) {
+        showSummary('flashcard');
+      } else {
+        renderFlashcard();
+      }
+    }
+
+    // =========================================================
+    // 9. 模式三：配對挑戰 (6 對 / 12 張)
+    // =========================================================
+    function renderMatchGame(pairPool) {
+      matchSelected = [];
+      matchMatchedPairs = 0;
+      matchTotalPairs = pairPool.length;
+      matchLock = false;
+
+      document.getElementById('match-pairs').textContent = `0 / ${matchTotalPairs}`;
+      document.getElementById('match-timer').textContent = '0.0s';
+
+      const cards = [];
+      pairPool.forEach((item, idx) => {
+        cards.push({ id: idx, type: 'jp', text: item.word, item });
+        cards.push({ id: idx, type: 'en', text: item.meaning, item });
+      });
+
+      const shuffled = shuffle(cards);
+      const grid = document.getElementById('match-grid');
+      grid.innerHTML = '';
+
+      shuffled.forEach(card => {
+        const btn = document.createElement('button');
+        btn.className = `match-card h-24 sm:h-28 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:border-indigo-400 shadow-sm flex items-center justify-center text-center transition-all ${
+          card.type === 'jp' ? 'font-jp text-lg sm:text-xl font-bold text-slate-900' : 'text-xs sm:text-sm font-medium text-slate-700 leading-snug'
+        }`;
+        btn.textContent = card.text;
+        btn.dataset.pairId = card.id;
+        btn.dataset.type = card.type;
+        btn.addEventListener('click', () => handleMatchClick(btn, card));
+        grid.appendChild(btn);
+      });
+
+      matchStartTime = performance.now();
+      matchTimerInterval = setInterval(() => {
+        const elapsed = (performance.now() - matchStartTime) / 1000;
+        document.getElementById('match-timer').textContent = `${elapsed.toFixed(1)}s`;
+      }, 100);
+    }
+
+    function handleMatchClick(btn, card) {
+      if (matchLock || btn.dataset.matched === 'true' || matchSelected.some(s => s.btn === btn)) return;
+
+      btn.classList.add('border-indigo-600', 'bg-indigo-50', 'ring-2', 'ring-indigo-200');
+      matchSelected.push({ btn, card });
+
+      if (matchSelected.length === 2) {
+        const [first, second] = matchSelected;
+        const isMatch = first.card.id === second.card.id && first.card.type !== second.card.type;
+
+        if (isMatch) {
+          first.btn.dataset.matched = 'true';
+          second.btn.dataset.matched = 'true';
+          [first.btn, second.btn].forEach(b => {
+            b.className = 'match-card h-24 sm:h-28 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 opacity-50 flex items-center justify-center text-center text-xs sm:text-sm font-medium cursor-default transition-all';
+          });
+          matchMatchedPairs++;
+          document.getElementById('match-pairs').textContent = `${matchMatchedPairs} / ${matchTotalPairs}`;
+          matchSelected = [];
+
+          if (matchMatchedPairs === matchTotalPairs) {
+            clearInterval(matchTimerInterval);
+            matchTimerInterval = null;
+            setTimeout(() => showSummary('match'), 300);
+          }
+        } else {
+          matchLock = true;
+          [first.btn, second.btn].forEach(b => {
+            b.classList.add('border-rose-400', 'bg-rose-50', 'animate-shake');
+          });
+          setTimeout(() => {
+            [first.btn, second.btn].forEach(b => {
+              b.classList.remove('border-indigo-600', 'bg-indigo-50', 'ring-2', 'ring-indigo-200', 'border-rose-400', 'bg-rose-50', 'animate-shake');
+            });
+            matchSelected = [];
+            matchLock = false;
+          }, 420);
+        }
+      }
+    }
+
+    // =========================================================
+    // 10. 結算畫面與錯題本
+    // =========================================================
+    function showSummary(mode) {
+      const statsEl = document.getElementById('summary-stats');
+      const subtitleEl = document.getElementById('summary-subtitle');
+      const wrongBtn = document.getElementById('summary-wrong-btn');
+
+      if (mode === 'quiz') {
+        const correctCount = currentRoundWords.length - currentWrongWords.length;
+        const acc = Math.round((correctCount / currentRoundWords.length) * 100);
+        subtitleEl.textContent = `已完成 ${currentRoundWords.length} 題快問快答`;
+        statsEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-xs text-slate-500">總得分</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${quizScore}</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-xs text-slate-500">正確率</p>
+            <p class="text-2xl font-bold text-emerald-600 mt-1">${acc}%</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-100 col-span-2 sm:col-span-1">
+            <p class="text-xs text-slate-500">需複習</p>
+            <p class="text-2xl font-bold text-rose-600 mt-1">${currentWrongWords.length}</p>
+          </div>
+        `;
+      } else if (mode === 'flashcard') {
+        subtitleEl.textContent = `已完成 ${currentRoundWords.length} 張字卡複習`;
+        statsEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-xs text-slate-500">已掌握</p>
+            <p class="text-2xl font-bold text-emerald-600 mt-1">${fcMastered}</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-100">
+            <p class="text-xs text-slate-500">加入錯題本</p>
+            <p class="text-2xl font-bold text-rose-600 mt-1">${currentWrongWords.length}</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-100 col-span-2 sm:col-span-1">
+            <p class="text-xs text-slate-500">總張數</p>
+            <p class="text-2xl font-bold text-slate-900 mt-1">${currentRoundWords.length}</p>
+          </div>
+        `;
+      } else if (mode === 'match') {
+        const finalTime = document.getElementById('match-timer').textContent;
+        subtitleEl.textContent = `成功完成 ${matchTotalPairs} 組日英配對`;
+        statsEl.innerHTML = `
+          <div class="p-4 rounded-xl bg-slate-50 border border-slate-100 col-span-2 sm:col-span-3">
+            <p class="text-xs text-slate-500">完成時間</p>
+            <p class="text-3xl font-bold text-indigo-600 mt-1 tabular-nums">${finalTime}</p>
+          </div>
+        `;
+      }
+
+      if (currentWrongWords.length > 0 && mode !== 'match') {
+        wrongBtn.classList.remove('hidden');
+      } else {
+        wrongBtn.classList.add('hidden');
+      }
+
+      switchView('summary');
+    }
+
+    document.getElementById('summary-replay-btn').addEventListener('click', () => startMode(currentMode));
+    document.getElementById('summary-wrong-btn').addEventListener('click', () => startMode('quiz', [...currentWrongWords]));
+
+    function renderWrongBook() {
+      document.getElementById('wrong-list-total').textContent = wrongBook.length;
+      const listEl = document.getElementById('wrong-list');
+      listEl.innerHTML = '';
+
+      if (wrongBook.length === 0) {
+        listEl.innerHTML = '<p class="text-sm text-slate-400 py-8 text-center">目前還沒有錯題，表現很棒！</p>';
+        return;
+      }
+
+      wrongBook.forEach((item) => {
+        const row = document.createElement('div');
+        row.className = 'py-3.5 flex items-center justify-between gap-3';
+        row.innerHTML = `
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-jp font-bold text-slate-900 text-base">${item.word}</span>
+              ${item.reading ? `<span class="font-jp text-xs text-slate-500">${item.reading}</span>` : ''}
+            </div>
+            <p class="text-xs text-slate-600 mt-0.5">${item.meaning}</p>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span class="hidden sm:inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-500 text-[11px]">${item.unit || ''}</span>
+            <button class="speak-wrong-btn px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs" title="唸出讀音">🔊</button>
+          </div>
+        `;
+        row.querySelector('.speak-wrong-btn').addEventListener('click', () => speakJapanese(item.reading || item.word));
+        listEl.appendChild(row);
+      });
+    }
+
+    document.getElementById('wrong-book-nav-btn').addEventListener('click', () => {
+      renderWrongBook();
+      switchView('wrong');
+    });
+    document.getElementById('wrong-book-mobile-btn').addEventListener('click', () => {
+      renderWrongBook();
+      switchView('wrong');
+    });
+    document.getElementById('wrong-replay-quiz-btn').addEventListener('click', () => {
+      if (wrongBook.length === 0) {
+        showToast('錯題本目前是空的', 'info');
+        return;
+      }
+      startMode('quiz', [...wrongBook]);
+    });
+    document.getElementById('wrong-clear-btn').addEventListener('click', () => {
+      wrongBook = [];
+      updateWrongBadge();
+      renderWrongBook();
+      showToast('已清空錯題本', 'info');
+    });
+
+    // 返回首頁按鈕
+    document.getElementById('home-btn').addEventListener('click', () => switchView('setup'));
+    document.querySelectorAll('.back-home-btn').forEach(btn => {
+      btn.addEventListener('click', () => switchView('setup'));
+    });
+
+    // 初始化
+    updateFilteredCount();
+    updateWrongBadge();
+  </script>
+</body>
+</html>
